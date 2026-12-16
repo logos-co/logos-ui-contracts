@@ -1,0 +1,38 @@
+; -- metadata --
+_interface = "consent_prompt"
+_sensitive = ["consent_prompt.prompt_secret_response"]
+
+; How a module asks the person for a secret in the deployment's own trusted dialog
+; (DECISIONS G1170-G1173; design note O3, O4). A backend calls it; the deployment's
+; shell provides it. docs/CONSENT-PROMPT.md holds the rules every provider and caller
+; follows. The lists below are closed: an extension may only add declarations
+; (INTERFACE l.204), never a purpose, a failure code or a field.
+
+; What the secret is for. `unlock`: an existing password, asked once. `create`: a new
+; password, asked twice, answered only when both match. `enter`: an existing secret
+; that is not a password (a recovery phrase, a private key), asked once.
+consent_prompt.purpose = "unlock" / "create" / "enter"
+
+; `detail` is for diagnostics and never holds anything typed. The whole response is
+; marked, so a caller logs neither the code nor `detail` (INTERFACE l.221, l.375).
+consent_prompt.failure = {
+  code: "declined" / "busy" / "invalid-request" / "not-local" / "unavailable",
+  ? detail: tstr .size (1..256),
+}
+
+; `message` is the caller's own text, shown apart from the provider's words and marked
+; as the caller's; it holds nothing secret (the request is not marked). `min_bytes`
+; and `max_bytes` bound the secret's UTF-8 length; each is 1..1024 by rule and
+; `min_bytes` is not above `max_bytes` (a schema cannot bound an integer outside the
+; prelude aliases).
+consent_prompt.prompt_secret_request = {
+  purpose: consent_prompt.purpose,
+  message: tstr .size (1..512),
+  ? min_bytes: uint16,
+  ? max_bytes: uint16,
+}
+
+; `secret` is the UTF-8 text as typed: no normalization, no terminator.
+consent_prompt.prompt_secret_response =
+  { secret: bstr .size (1..1024) } /
+  { failure: consent_prompt.failure }
