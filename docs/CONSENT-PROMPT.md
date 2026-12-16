@@ -104,6 +104,9 @@ The provider answers `invalid-request`, and shows nothing, when `message`:
   whose participants cannot erase must not be set up [SPEC INTERFACE l.368]. So the dialog needs an input control
   whose buffer the provider can erase. Qt's `QLineEdit` cannot be used as it is: it keeps typed characters in its
   undo history, and its `clear()` records them there again.
+- Beyond one control: on Qt 6.10.2 every typed character reaches a control in `QString` copies (the key event's text
+  among them) that Qt frees without zeroing. A provider built on such a toolkit erases what it holds and states the
+  rest as a known limit, as the current Basecamp port does (2026-12-16); it does not claim more.
 - The response is encoded by generated code, which erases its own copies; the provider erases what it holds.
 - Nothing of the payload, nor of the failure arm, enters a log, audit record or diagnostic [SPEC INTERFACE l.375].
 
