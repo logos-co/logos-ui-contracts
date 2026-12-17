@@ -86,8 +86,9 @@ exact contract as a view, so callers of this version keep working [SPEC INTERFAC
   identifiers apart from caller-supplied descriptions.
 - A trusted dialog keeps every key typed into it: no other code in the provider's process can take one. With Qt
   (the presentation profile's rules for trusted dialogs, its §7.6): the dialog is a Widgets dialog of the provider's
-  own, window-modal (a sheet on macOS) and never in a view's window; it claims every key, leaving only the menu
-  bar's question on macOS and its own mnemonics elsewhere, and it ends a half-typed shortcut when it becomes active.
+  own, window-modal (a sheet on macOS) and never in a view's window. Through `logos-qt-host`'s trusted-dialog
+  helper it ends a half-typed shortcut when it becomes active and claims every key, leaving only the menu bar's
+  question on macOS and its own mnemonics elsewhere, and while it is open the host refuses view-window activation.
   So no `Shortcut` or Controls `Action` of a view sharing the process takes Return, Esc, a letter or a character
   typed with a modifier from it, and the application's menu keys still work.
 
