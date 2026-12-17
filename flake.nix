@@ -109,9 +109,6 @@
             touch $out
           '';
 
-          # A provider that names the computed root in `_implements` is accepted; one whose
-          # root no longer matches the document, or whose own method reuses the interface's bare
-          # method name (INTERFACE l.319-322), is refused (G1171, G1172).
           # tools/schema_response.py writes, for logos-sdk-common's `lcn.storage_fetch` document,
           # the very bytes logos-sdk-common's own code computed for it (its generated
           # `LcnStorageFetchSchema`), so the `.schema.cbor` files here are what an SDK would build.
@@ -122,6 +119,9 @@
             touch $out
           '';
 
+          # A provider that names the computed root in `_implements` is accepted; one whose
+          # root no longer matches the document, or whose own method reuses the interface's bare
+          # method name (INTERFACE l.319-322), is refused (G1171, G1172).
           provider-accepts = run "provider-accepts" ''
             sh ${src}/tools/provider-check.sh ${src}
             touch $out

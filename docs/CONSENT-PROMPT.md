@@ -92,7 +92,7 @@ exact contract as a view, so callers of this version keep working [SPEC INTERFAC
 ### 2.2 Text rules for `message` [IMPL]
 
 The provider answers `invalid-request`, and shows nothing, when `message`:
-- holds a C0 or C1 control character other than LF (U+000A);
+- holds a C0 or C1 control character other than LF (U+000A), or DEL (U+007F);
 - holds a line or paragraph separator (U+2028, U+2029), which toolkits show as line breaks;
 - holds a bidirectional embedding, override or isolate control (U+202A-U+202E, U+2066-U+2069), or a direction mark
   (U+200E, U+200F, U+061C);
@@ -138,46 +138,53 @@ The provider answers `invalid-request`, and shows nothing, when `message`:
 
 ### 2.7 Cancellation and ending
 
-- When a caller cancels its call [SPEC INTERFACE §2.9], the provider closes that prompt and answers nothing more for
-  it.
+- When a caller cancels its call [SPEC INTERFACE §2.9], the provider closes that prompt, erases what was typed, and
+  still completes the call exactly once, with `unavailable`, then releases it: a provider completes every invocation
+  once, including when it observes cancellation [SPEC INTERFACE l.2085]. The Runtime discards that answer.
 - Before the provider is destroyed, every pending call must end [SPEC INTERFACE l.2114-2115]. So the provider answers
   each pending prompt `unavailable` when it begins to stop, and handles `request_cancel` without waiting for
   `_MODULE_destroy`; otherwise closing the shell hangs until the stop deadline.
 
 ### 2.8 What the provider records
 
-The caller (Runtime, module and instance identifiers), the purpose and the outcome's code, with the time. Never the
-secret, and never the failure's `detail` alongside the secret's existence: the code is enough.
+The caller (Runtime, module and instance identifiers), the purpose, the time, and whether a dialog was shown. Never
+anything of the response: the whole response is marked, its failure arm included, so neither the secret nor the
+outcome's code nor `detail` enters a log, audit record or diagnostic [SPEC INTERFACE l.375].
 
 ## 3. Rules for every caller [G1172, G1173]
 
 1. **Declare it.** The module declaration lists
    `requires: [{ contract: <the root>, cardinality: "single" }]` (the manifest's `provider_requirement`). It is
-   advisory: Runtime never selects a provider from it, and it is no startup condition [SPEC RUNTIME l.712-713]. A
+   advisory: Runtime never selects a provider from it [SPEC RUNTIME l.860, l.1247], and it is no startup condition
+   [SPEC RUNTIME l.712-713]. A
    deployment's installer reads it to tell the person that the app asks for secrets through the shell, and to write
    the grant (§4).
 2. **Generate the bindings** from this repository's files with the caller's own SDK (checked by `./checks`, §6):
-   - Nim (`logos-sdk-nim`): `lcn-gen calls --out:DIR consent_prompt.cddl` writes `consent_prompt_calls.nim`, whose
-     `invoke`, `prepareInvoke` and `invokeAsync` name the marked response, so the kit erases it after its callback
-     returns.
+   - **Use an asynchronous call with a deadline.** A person answers in minutes, and the synchronous forms take no
+     deadline (Nim's `invoke`, Rust's `call_typed`, C++'s `prompt_secret`); Rust's is also refused with `NOT_READY`
+     on a confined module's thread, where a confined backend's handlers run.
+   - Nim (`logos-sdk-nim` v0.2.13): `lcn-gen calls --out:DIR consent_prompt.cddl` writes `consent_prompt_calls.nim`.
+     Call `prepareInvoke(route, request, onDone, user, timeoutMs)`, or in a confined module
+     `await invokeAsync(route, request, timeoutMs)`. The call names the marked response, so the kit erases it after
+     its callback returns.
    - Rust (`logos-sdk-rust` v0.1.5): `logos-sdk-gen render --out DIR consent_prompt.lcnbd` writes the types, each
      erasable. It writes no typed client for an interface contract, so call through the route:
      `route.call_async_sensitive::<PromptSecretRequest, PromptSecretResponse>("prompt_secret", &req, Some(ms),
-     false)` gives the response wrapped in `Sensitive`, which erases on drop; or
-     `route.call_typed::<_, PromptSecretResponse>("prompt_secret", &req, false, true)`, which erases its buffers
-     and leaves the value to you.
+     false)`, which gives the response wrapped in `Sensitive`, erased on drop.
    - C++ (`logos-sdk-cpp` v0.1.4): `logos-cpp-gen render consent_prompt.lcnbd --out:DIR` writes the types and the
      document's root (`::logos::sdk::gen::doc_consent_prompt::document.root`), and `logos-cpp-gen client
-     consent_prompt.lcnbd --out:DIR` the `ConsentPromptClient`, whose `prompt_secret`, `prompt_secret_async` and
-     `prepare_prompt_secret` mark the response. It has no `route_request()` for an interface contract.
+     consent_prompt.lcnbd --out:DIR` the `ConsentPromptClient`. Call `prompt_secret_async(req, timeout_ms)` or
+     `prepare_prompt_secret(req, timeout_ms, on_done)`; both mark the response. The client has no `route_request()`
+     for an interface contract.
    - The build must support marked payloads, or the route is refused [SPEC INTERFACE l.368-369]: for Nim, the `orc`
      or `arc` memory manager (`refc` cannot erase, and Logos Core refuses a marked local route in such a build).
 3. **Open the route by the root,** with `consent_prompt.root` (as 32 bytes) and the bytes of
    `consent_prompt.schema.cbor`, embedded at build time: Nim `openRoute(set, root, schema, …)`, Rust
    `RouteSet::open_route(root, &schema, Single, …)`, C++ a `RouteRequest` with `contract_root` and `schema_cbor`.
-   Neither is typed by hand. The route reaches `prompt_secret` alone, since a route exposes only its selected contract
-   [SPEC RUNTIME l.868-870] and this one has no other method. Give each call a deadline long enough for a person
-   (minutes, not seconds), and cancel it when the secret is no longer wanted.
+   Neither is typed by hand. A route exposes only its selected contract [SPEC RUNTIME l.868-870], which has no other
+   method; an absent method list also permits the well-known `logos.schema` [SPEC RUNTIME l.2935], which does no
+   harm. Give each call a deadline long enough for a person (minutes, not seconds), and cancel it when the secret is
+   no longer wanted.
 4. **No provider is a normal outcome.** With the shell closed, on a remote node or a headless one, route
    establishment fails [SPEC RUNTIME l.1427-1428]; the app tells the person that this action needs the shell open on
    this device. `requires` does not stop the backend from starting.
@@ -193,6 +200,10 @@ secret, and never the failure's `detail` alongside the secret's existence: the c
   [SPEC RUNTIME l.1424], so another implementer is never chosen, and a misconfiguration only fails the route.
 - **No retained commitment.** Audit or retention policy must not ask to retain `prompt_secret`'s response value
   commitment: Runtime then refuses every call `NOT_AUTHORISED` [SPEC INTERFACE l.377].
+- **No command channel gets the route.** An operator's command module (logosd: `lcn_call`, which `logosctl call`
+  goes through) is never granted this contract, or a terminal could open a prompt and print the answer. Check
+  automatic grants too: logosd's grant for a package instance created at run time covers every contract of the
+  package. The rule of §2.4 (no app, so `unavailable`) would stop such a call, but is not the only thing to.
 - **Not exported for remote use** (and refused there anyway, §2.6).
 - **Method names.** No other contract the provider exposes may have a method named `prompt_secret` [SPEC INTERFACE
   l.319-322]; the `provider-accepts` check shows such a module refused.
