@@ -84,10 +84,12 @@ exact contract as a view, so callers of this version keep working [SPEC INTERFAC
 - `message` is shown as plain text, never as markup or rich text, apart from the provider's words and the caller's
   identity, and marked as the caller's. This is the rule BCP l.386 sets for approval presentations: authenticated
   identifiers apart from caller-supplied descriptions.
-- A trusted dialog keeps every key typed into it: no other code in the provider's process can take one. With Qt,
-  the dialog and its input control accept every `QEvent::ShortcutOverride`; otherwise a QML `Shortcut` of a view
-  sharing the process takes Return, Esc and characters typed with a modifier (the presentation profile's rule for
-  trusted dialogs).
+- A trusted dialog keeps every key typed into it: no other code in the provider's process can take one. With Qt
+  (the presentation profile's rules for trusted dialogs, its §7.6): the dialog is a Widgets dialog of the provider's
+  own, window-modal (a sheet on macOS) and never in a view's window, and the process installs the combined shortcut
+  matcher, so a QML `Shortcut` of a view sharing the process, of either context, takes neither Return, Esc, plain
+  letters nor characters typed with a modifier. Accepting every `QEvent::ShortcutOverride` instead would cost the
+  application's menu keys and mnemonics.
 
 ### 2.2 Text rules for `message` [IMPL]
 
