@@ -4,7 +4,7 @@
   inputs = {
     # The language-neutral schema layer. Its `lcn-common` writes every generated file here,
     # the root included (DECISIONS G1170): no root is typed by hand. Locked to a release tag.
-    logos-sdk-common.url = "github:logos-co/logos-sdk-common/v0.1.12";
+    logos-sdk-common.url = "github:logos-co/logos-sdk-common/v0.1.13";
   };
 
   outputs =
