@@ -166,15 +166,15 @@ outcome's code nor `detail` enters a log, audit record or diagnostic [SPEC INTER
    - **Use an asynchronous call with a deadline.** A person answers in minutes, and the synchronous forms take no
      deadline (Nim's `invoke`, Rust's `call_typed`, C++'s `prompt_secret`); Rust's is also refused with `NOT_READY`
      on a confined module's thread, where a confined backend's handlers run.
-   - Nim (`logos-sdk-nim` v0.2.13): `lcn-gen calls --out:DIR consent_prompt.cddl` writes `consent_prompt_calls.nim`.
+   - Nim (`logos-sdk-nim` 9226c7a): `lcn-gen calls --out:DIR consent_prompt.cddl` writes `consent_prompt_calls.nim`.
      Call `prepareInvoke(route, request, onDone, user, timeoutMs)`, or in a confined module
      `await invokeAsync(route, request, timeoutMs)`. The call names the marked response, so the kit erases it after
      its callback returns.
-   - Rust (`logos-sdk-rust` v0.1.5): `logos-sdk-gen render --out DIR consent_prompt.lcnbd` writes the types, each
+   - Rust (`logos-sdk-rust` b9240f1): `logos-sdk-gen render --out DIR consent_prompt.lcnbd` writes the types, each
      erasable. It writes no typed client for an interface contract, so call through the route:
      `route.call_async_sensitive::<PromptSecretRequest, PromptSecretResponse>("prompt_secret", &req, Some(ms),
      false)`, which gives the response wrapped in `Sensitive`, erased on drop.
-   - C++ (`logos-sdk-cpp` v0.1.4): `logos-cpp-gen render consent_prompt.lcnbd --out:DIR` writes the types and the
+   - C++ (`logos-sdk-cpp` 226ea98): `logos-cpp-gen render consent_prompt.lcnbd --out:DIR` writes the types and the
      document's root (`::logos::sdk::gen::doc_consent_prompt::document.root`), and `logos-cpp-gen client
      consent_prompt.lcnbd --out:DIR` the `ConsentPromptClient`. Call `prompt_secret_async(req, timeout_ms)` or
      `prepare_prompt_secret(req, timeout_ms, on_done)`; both mark the response. The client has no `route_request()`
@@ -229,6 +229,6 @@ outcome's code nor `detail` enters a log, audit record or diagnostic [SPEC INTER
     document, the very bytes logos-sdk-common's own code computed for it;
   - `provider-accepts`: a provider naming the computed root is accepted with the mark kept; one whose root no longer
     matches the document, or that reuses `prompt_secret` as a method name, is refused.
-- `nix flake check ./checks`: the Nim, Rust and C++ SDKs, each at a release tag, generate their bindings for the
+- `nix flake check ./checks`: the Nim, Rust and C++ SDKs, each at an exact revision, generate their bindings for the
   contract with the mark carried (§3), and the C++ SDK renders a provider of it with the response marked. They live
   in a flake of their own so that a module using this repository locks only `logos-sdk-common` through it.

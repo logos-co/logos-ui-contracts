@@ -7,9 +7,9 @@
 
   inputs = {
     contracts.url = "path:..";
-    logos-sdk-nim.url = "github:logos-co/logos-sdk-nim/v0.2.13";
-    logos-sdk-rust.url = "github:logos-co/logos-sdk-rust/v0.1.5";
-    logos-sdk-cpp.url = "github:logos-co/logos-sdk-cpp/v0.1.4";
+    logos-sdk-nim.url = "github:logos-co/logos-sdk-nim/9226c7aa24e296728bb3f3dcec15f20389a7c86e";
+    logos-sdk-rust.url = "github:logos-co/logos-sdk-rust/b9240f127b52fb447f060c2c27cae244dd7a0b73";
+    logos-sdk-cpp.url = "github:logos-co/logos-sdk-cpp/226ea98ef0c185d613a346f07e22329008a4c0f3";
   };
 
   outputs =
